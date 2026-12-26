@@ -13,31 +13,56 @@ pub extern "system" fn Java_br_com_alemao_modconverter_MainActivity_extractScs(
     let result = (|| -> Result<String, String> {
         let input: String = env.get_string(&input)
             .map_err(|e| e.to_string())?.into();
+
         let output: String = env.get_string(&output)
             .map_err(|e| e.to_string())?.into();
 
         let mut archive = scs_tool::Archive::open(&input)
             .map_err(|e| e.to_string())?;
 
-        archive.build_tree();
+        let format = archive.format_name();
+        let tree = archive.build_tree();
         let entries = archive.entries();
+
+        let files: Vec<_> = entries.iter()
+            .filter(|e| !e.is_dir)
+            .collect();
+
+        let total = files.len();
+        let identified = files.iter()
+            .filter(|e| e.name.is_some())
+            .count();
+
+        let unidentified = total - identified;
+
         let root = Path::new(&output);
-        std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(root)
+            .map_err(|e| e.to_string())?;
 
-        let mut count = 0usize;
+        let mut extracted = 0usize;
         let mut errors = 0usize;
+        let mut orphan_id = 0usize;
+        let mut report = Vec::new();
 
-        for entry in entries.iter().filter(|e| !e.is_dir) {
-            let data = match archive.read(entry.key) {
-                Ok(data) => data,
-                Err(_) => {
-                    errors += 1;
-                    continue;
+        for entry in files {
+            let relative = match &entry.name {
+                Some(name) => name.clone(),
+                None => {
+                    if report.len() < 25 {
+                        report.push(format!(
+                            "Hash: {:?} | Tamanho: {} bytes",
+                            entry.key, entry.size
+                        ));
+                    }
+
+                    let name = format!(
+                        "_orphans/{:016x}.bin",
+                        orphan_id
+                    );
+                    orphan_id += 1;
+                    name
                 }
             };
-
-            let relative = entry.name.clone()
-                .unwrap_or_else(|| format!("_orphans/{count:016x}.bin"));
 
             let relative_path = Path::new(&relative);
 
@@ -47,6 +72,14 @@ pub extern "system" fn Java_br_com_alemao_modconverter_MainActivity_extractScs(
                 errors += 1;
                 continue;
             }
+
+            let data = match archive.read(entry.key) {
+                Ok(data) => data,
+                Err(_) => {
+                    errors += 1;
+                    continue;
+                }
+            };
 
             let destination = root.join(relative_path);
 
@@ -62,12 +95,37 @@ pub extern "system" fn Java_br_com_alemao_modconverter_MainActivity_extractScs(
                 continue;
             }
 
-            count += 1;
+            extracted += 1;
         }
 
-        Ok(format!(
-            "Extração concluída!\nArquivos extraídos: {count}\nErros: {errors}"
-        ))
+        let mut message = format!(
+            "DIAGNOSTICO DA EXTRACAO\n\n\
+             Formato: {}\n\
+             Diretorios encontrados: {}\n\
+             Total de arquivos: {}\n\
+             Caminhos recuperados: {}\n\
+             Arquivos sem identificacao: {}\n\
+             Arquivos extraidos: {}\n\
+             Erros: {}\n\
+             Pendencias na arvore: {}\n\
+             \nArquivos sem nome (amostra):\n",
+            format,
+            tree.dirs.len(),
+            total,
+            identified,
+            unidentified,
+            extracted,
+            errors,
+            tree.unresolved
+        );
+
+        if report.is_empty() {
+            message.push_str("Nenhum arquivo sem identificacao.");
+        } else {
+            message.push_str(&report.join("\n"));
+        }
+
+        Ok(message)
     })();
 
     let message = result.unwrap_or_else(|e| format!("Erro: {e}"));
