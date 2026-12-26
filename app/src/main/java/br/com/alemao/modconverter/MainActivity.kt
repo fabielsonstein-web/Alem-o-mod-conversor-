@@ -1,6 +1,266 @@
 package br.com.alemao.modconverter
 
 import android.app.Activity
+import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
+import android.view.View
+import android.widget.*
+import java.io.File
+import java.io.FileOutputStream
+
+class MainActivity : Activity() {
+
+    private lateinit var status: TextView
+    private lateinit var extractButton: Button
+    private var selectedUri: Uri? = null
+
+    private external fun extractScs(
+        inputPath: String,
+        outputPath: String
+    ): String
+
+    companion object {
+        init {
+            System.loadLibrary("scsbridge")
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 48, 32, 32)
+        }
+
+        val title = TextView(this).apply {
+            text = "Alemão Mod Converter"
+            textSize = 25f
+        }
+
+        val selectButton = Button(this).apply {
+            text = "Selecionar mod (.SCS)"
+            setOnClickListener {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    type = "*/*"
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                }
+                startActivityForResult(intent, 100)
+            }
+        }
+
+        status = TextView(this).apply {
+            text = "Selecione um mod ETS2."
+            textSize = 16f
+        }
+
+        extractButton = Button(this).apply {
+            text = "Extrair mod"
+            isEnabled = false
+            setOnClickListener {
+                extractMod()
+            }
+        }
+
+        layout.addView(title)
+        layout.addView(selectButton)
+        layout.addView(status)
+        layout.addView(extractButton)
+
+        setContentView(layout)
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == 100 && resultCode == RESULT_OK) {
+            selectedUri = data?.data
+            extractButton.isEnabled = selectedUri != null
+            status.text = "Mod selecionado. Pronto para extrair."
+        }
+    }
+
+    private fun extractMod() {
+        val uri = selectedUri ?: return
+
+        extractButton.isEnabled = false
+        status.text = "Preparando extração..."
+
+        Thread {
+            try {
+                val input = File(cacheDir, "mod_selecionado.scs")
+
+                contentResolver.openInputStream(uri).use { stream ->
+                    requireNotNull(stream) {
+                        "Não foi possível abrir o arquivo."
+                    }
+                    FileOutputStream(input).use { output ->
+                        stream.copyTo(output)
+                    }
+                }
+
+                val output = File(
+                    getExternalFilesDir(null),
+                    "ModsExtraidos/${System.currentTimeMillis()}"
+                )
+
+                val result = extractScs(
+                    input.absolutePath,
+                    output.absolutePath
+                )
+
+                runOnUiThread {
+                    status.text = "$result\n\nPasta: ${output.absolutePath}"
+                    extractButton.isEnabled = true
+                }
+
+            } catch (e: Exception) {
+                runOnUiThread {
+                    status.text = "Erro: ${e.message}"
+                    extractButton.isEnabled = true
+                }
+            }
+        }.start()
+    }
+}package br.com.alemao.modconverter
+
+import android.app.Activity
+import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
+import android.view.View
+import android.widget.*
+import java.io.File
+import java.io.FileOutputStream
+
+class MainActivity : Activity() {
+
+    private lateinit var status: TextView
+    private lateinit var extractButton: Button
+    private var selectedUri: Uri? = null
+
+    private external fun extractScs(
+        inputPath: String,
+        outputPath: String
+    ): String
+
+    companion object {
+        init {
+            System.loadLibrary("scsbridge")
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 48, 32, 32)
+        }
+
+        val title = TextView(this).apply {
+            text = "Alemão Mod Converter"
+            textSize = 25f
+        }
+
+        val selectButton = Button(this).apply {
+            text = "Selecionar mod (.SCS)"
+            setOnClickListener {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    type = "*/*"
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                }
+                startActivityForResult(intent, 100)
+            }
+        }
+
+        status = TextView(this).apply {
+            text = "Selecione um mod ETS2."
+            textSize = 16f
+        }
+
+        extractButton = Button(this).apply {
+            text = "Extrair mod"
+            isEnabled = false
+            setOnClickListener {
+                extractMod()
+            }
+        }
+
+        layout.addView(title)
+        layout.addView(selectButton)
+        layout.addView(status)
+        layout.addView(extractButton)
+
+        setContentView(layout)
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == 100 && resultCode == RESULT_OK) {
+            selectedUri = data?.data
+            extractButton.isEnabled = selectedUri != null
+            status.text = "Mod selecionado. Pronto para extrair."
+        }
+    }
+
+    private fun extractMod() {
+        val uri = selectedUri ?: return
+
+        extractButton.isEnabled = false
+        status.text = "Preparando extração..."
+
+        Thread {
+            try {
+                val input = File(cacheDir, "mod_selecionado.scs")
+
+                contentResolver.openInputStream(uri).use { stream ->
+                    requireNotNull(stream) {
+                        "Não foi possível abrir o arquivo."
+                    }
+                    FileOutputStream(input).use { output ->
+                        stream.copyTo(output)
+                    }
+                }
+
+                val output = File(
+                    getExternalFilesDir(null),
+                    "ModsExtraidos/${System.currentTimeMillis()}"
+                )
+
+                val result = extractScs(
+                    input.absolutePath,
+                    output.absolutePath
+                )
+
+                runOnUiThread {
+                    status.text = "$result\n\nPasta: ${output.absolutePath}"
+                    extractButton.isEnabled = true
+                }
+
+            } catch (e: Exception) {
+                runOnUiThread {
+                    status.text = "Erro: ${e.message}"
+                    extractButton.isEnabled = true
+                }
+            }
+        }.start()
+    }
+}package br.com.alemao.modconverter
+
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -16,7 +276,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var details: TextView
 
-    override fun onCreate(savedInstanceState: Bundle?) {
+	    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         val root = LinearLayout(this).apply {
@@ -134,3 +394,5 @@ class MainActivity : Activity() {
 
     companion object { private const val REQUEST_MOD = 1001 }
 }
+
+
