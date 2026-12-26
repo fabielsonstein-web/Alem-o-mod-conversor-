@@ -1,0 +1,12 @@
+[package]
+name = "scsbridge"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "scsbridge"
+crate-type = ["cdylib"]
+
+[dependencies]
+scs_tool = { path = "../scs_tools" }
+jni = "0.21"
