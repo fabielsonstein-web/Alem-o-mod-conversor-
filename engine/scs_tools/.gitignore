@@ -1,0 +1,33 @@
+# Native build artifacts (build locally from native/, see native/README.md)
+*.dll
+*.so
+*.dylib
+*.lib
+*.exp
+*.obj
+*.o
+
+# Build artifacts
+/target/
+*.exe
+
+# Extraction output / scratch
+*_extracted/
+/out/
+/scratch/
+
+# Unrelated third-party content that happens to sit in this folder
+scs_sdk_*/
+conversion_tools_*/
+gh.zip
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Vendored crates: a local workaround for unreliable crates.io access here,
+# not part of the project.  A networked `cargo build` needs neither.
+/vendor/
+/.cargo/config.toml
