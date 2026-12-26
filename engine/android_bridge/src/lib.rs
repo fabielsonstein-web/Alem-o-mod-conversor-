@@ -1,6 +1,7 @@
 use jni::objects::{JClass, JString};
 use jni::sys::jstring;
 use jni::JNIEnv;
+use std::collections::BTreeMap;
 use std::path::{Component, Path};
 
 #[no_mangle]
@@ -34,27 +35,20 @@ pub extern "system" fn Java_br_com_alemao_modconverter_MainActivity_extractScs(
             .count();
 
         let unidentified = total - identified;
-
         let root = Path::new(&output);
+
         std::fs::create_dir_all(root)
             .map_err(|e| e.to_string())?;
 
         let mut extracted = 0usize;
         let mut errors = 0usize;
         let mut orphan_id = 0usize;
-        let mut report = Vec::new();
+        let mut formats: BTreeMap<String, usize> = BTreeMap::new();
 
         for entry in files {
             let relative = match &entry.name {
                 Some(name) => name.clone(),
                 None => {
-                    if report.len() < 25 {
-                        report.push(format!(
-                            "Hash: {:?} | Tamanho: {} bytes",
-                            entry.key, entry.size
-                        ));
-                    }
-
                     let name = format!(
                         "_orphans/{:016x}.bin",
                         orphan_id
@@ -72,6 +66,14 @@ pub extern "system" fn Java_br_com_alemao_modconverter_MainActivity_extractScs(
                 errors += 1;
                 continue;
             }
+
+            let extension = relative_path
+                .extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or("[sem extensão]")
+                .to_ascii_lowercase();
+
+            *formats.entry(extension).or_insert(0) += 1;
 
             let data = match archive.read(entry.key) {
                 Ok(data) => data,
@@ -99,30 +101,32 @@ pub extern "system" fn Java_br_com_alemao_modconverter_MainActivity_extractScs(
         }
 
         let mut message = format!(
-            "DIAGNOSTICO DA EXTRACAO\n\n\
+            "DIAGNOSTICO ETS2\n\n\
              Formato: {}\n\
-             Diretorios encontrados: {}\n\
              Total de arquivos: {}\n\
              Caminhos recuperados: {}\n\
-             Arquivos sem identificacao: {}\n\
-             Arquivos extraidos: {}\n\
-             Erros: {}\n\
-             Pendencias na arvore: {}\n\
-             \nArquivos sem nome (amostra):\n",
+             Sem identificação: {}\n\
+             Diretórios encontrados: {}\n\
+             Pendências na árvore: {}\n\
+             Extraídos: {}\n\
+             Erros: {}\n\n\
+             FORMATOS ENCONTRADOS:\n",
             format,
-            tree.dirs.len(),
             total,
             identified,
             unidentified,
+            tree.dirs.len(),
+            tree.unresolved,
             extracted,
-            errors,
-            tree.unresolved
+            errors
         );
 
-        if report.is_empty() {
-            message.push_str("Nenhum arquivo sem identificacao.");
-        } else {
-            message.push_str(&report.join("\n"));
+        for (extension, count) in &formats {
+            message.push_str(&format!(
+                ".{}: {}\n",
+                extension,
+                count
+            ));
         }
 
         Ok(message)
